@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Planejador de Compras Inteligente</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --verde: #0F6E56; --verde-claro: #E1F5EE; --verde-medio: #1D9E75;
+  --laranja: #BA7517; --laranja-claro: #FAEEDA;
+  --vermelho: #A32D2D; --vermelho-claro: #FCEBEB;
+  --bg: #f7f6f3; --surface: #ffffff; --surface2: #f0efec;
+  --text: #1a1a1a; --text2: #5F5E5A; --border: #e0ded8;
+  --header-bg: #1a1a1a; --header-text: #ffffff;
+}
+
+[data-theme="dark"] {
+  --bg: #111110; --surface: #1c1c1a; --surface2: #252522;
+  --text: #f0efe9; --text2: #888883; --border: #2e2e2b;
+  --header-bg: #0a0a09; --header-text: #f0efe9;
+  --verde-claro: rgba(15,110,86,0.15);
+  --laranja-claro: rgba(186,117,23,0.15);
+  --vermelho-claro: rgba(163,45,45,0.15);
+}
+
+body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; transition: background 0.3s, color 0.3s; }
+
+header {
+  background: var(--header-bg); padding: 1rem 2rem;
+  display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 50;
+}
+.header-icon { width: 40px; height: 40px; background: var(--verde); border-radius: 10px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.header-icon svg { width: 20px; height: 20px; stroke: white; fill: none; stroke-width: 2; }
+.header-text { flex: 1; }
+.header-text h1 { font-size: 17px; font-weight: 600; color: var(--header-text); }
+.header-text p  { font-size: 12px; color: #888; }
+
+.theme-btn {
+  background: rgba(255,255,255,0.08); border: 0.5px solid rgba(255,255,255,0.12);
+  border-radius: 99px; padding: 6px 14px; color: rgba(255,255,255,0.7);
+  cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 6px;
+  transition: background 0.2s;
+}
+.theme-btn:hover { background: rgba(255,255,255,0.14); color: white; }
+
+.container { max-width: 780px; margin: 0 auto; padding: 2rem 1.5rem 5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+/* Cards */
+.card { background: var(--surface); border: 0.5px solid var(--border); border-radius: 16px; padding: 1.5rem; }
+.card-title { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 1rem; }
+.card h2 { font-size: 15px; font-weight: 600; margin-bottom: 1rem; color: var(--text); }
+
+/* Inputs */
+.field label { font-size: 12px; color: var(--text2); display: block; margin-bottom: 5px; }
+.field input, .field select {
+  width: 100%; padding: 9px 12px; border: 0.5px solid var(--border);
+  border-radius: 10px; font-size: 14px; color: var(--text);
+  background: var(--surface2); outline: none; appearance: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+.field input:focus, .field select:focus { border-color: var(--verde); background: var(--surface); }
+
+/* Orçamento */
+.budget-input-row { display: flex; align-items: center; gap: 10px; margin-bottom: 1.25rem; }
+.budget-input-row label { font-size: 18px; font-weight: 600; color: var(--text2); }
+.budget-input-row input {
+  flex: 1; padding: 10px 14px; border: 0.5px solid var(--border);
+  border-radius: 10px; font-size: 22px; font-weight: 700; color: var(--text);
+  background: var(--surface2); outline: none;
+}
+.budget-input-row input:focus { border-color: var(--verde); background: var(--surface); }
+
+.metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.metric { background: var(--surface2); border-radius: 12px; padding: 1rem; text-align: center; }
+.metric-label { font-size: 11px; color: var(--text2); margin-bottom: 6px; }
+.metric-value { font-size: 20px; font-weight: 700; }
+.ok      { color: var(--verde); }
+.warning { color: var(--laranja); }
+.danger  { color: var(--vermelho); }
+
+.progress-wrap { margin-top: 1.25rem; }
+.progress-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+.progress-bar-bg { background: var(--surface2); border-radius: 99px; height: 10px; overflow: hidden; border: 0.5px solid var(--border); }
+.progress-bar { height: 100%; border-radius: 99px; transition: width 0.3s, background 0.3s; }
+
+.alert { display: none; margin-top: 1rem; padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; }
+.alert.warning-bg { background: var(--laranja-claro); color: var(--laranja); }
+.alert.danger-bg  { background: var(--vermelho-claro); color: var(--vermelho); }
+.alert.show { display: block; }
+
+/* Categorias */
+.cat-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cat-chip {
+  display: flex; align-items: center; gap: 5px; padding: 5px 12px;
+  border-radius: 99px; font-size: 13px; cursor: pointer; border: 1.5px solid transparent;
+  transition: all 0.15s; background: var(--surface2); color: var(--text2);
+}
+.cat-chip.active { background: var(--verde-claro); color: var(--verde); border-color: var(--verde); font-weight: 600; }
+.cat-chip .del-cat { font-size: 14px; opacity: 0.5; margin-left: 2px; cursor: pointer; }
+.cat-chip .del-cat:hover { opacity: 1; color: var(--vermelho); }
+.cat-chip.all { background: var(--verde); color: white; border-color: var(--verde); }
+
+.new-cat-row { display: flex; gap: 8px; margin-top: 10px; }
+.new-cat-row input { flex: 1; padding: 8px 12px; border: 0.5px solid var(--border); border-radius: 10px; font-size: 13px; color: var(--text); background: var(--surface2); outline: none; }
+.new-cat-row input:focus { border-color: var(--verde); }
+.btn-sm { padding: 8px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; background: var(--verde); color: white; transition: background 0.2s; white-space: nowrap; }
+.btn-sm:hover { background: #0a5240; }
+.btn-sm.outline { background: none; border: 0.5px solid var(--border); color: var(--text2); }
+.btn-sm.outline:hover { background: var(--surface2); color: var(--text); }
+
+/* Adicionar item */
+.add-fields { display: grid; grid-template-columns: 2fr 1fr 1fr 1.2fr; gap: 10px; margin-bottom: 10px; }
+.btn-add { width: 100%; padding: 11px; background: var(--verde); color: white; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+.btn-add:hover { background: #0a5240; }
+
+/* Lista */
+.list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+.list-header h2 { margin-bottom: 0; }
+.btn-limpar { font-size: 12px; color: var(--text2); background: none; border: none; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+.btn-limpar:hover { background: var(--vermelho-claro); color: var(--vermelho); }
+
+.empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--text2); }
+.empty-state svg { width: 36px; height: 36px; stroke: var(--border); fill: none; stroke-width: 1.5; margin-bottom: 10px; }
+.empty-state p { font-size: 14px; }
+
+.item-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 0.5px solid var(--border); transition: opacity 0.2s; }
+.item-row:last-child { border-bottom: none; }
+.item-row.comprado { opacity: 0.4; }
+.item-row.comprado .item-name { text-decoration: line-through; }
+.item-check { width: 20px; height: 20px; cursor: pointer; accent-color: var(--verde); flex-shrink: 0; }
+.item-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.item-name { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+
+.badge { display: inline-block; font-size: 10px; font-weight: 600; padding: 2px 8px; border-radius: 99px; }
+.badge-essencial    { background: #E1F5EE; color: #085041; }
+.badge-pode-esperar { background: #FAEEDA; color: #633806; }
+.badge-lazer        { background: #EEEDFE; color: #3C3489; }
+[data-theme="dark"] .badge-essencial    { background: rgba(15,110,86,0.2);  color: #5DCAA5; }
+[data-theme="dark"] .badge-pode-esperar { background: rgba(186,117,23,0.2); color: #EF9F27; }
+[data-theme="dark"] .badge-lazer        { background: rgba(127,119,221,0.2);color: #AFA9EC; }
+
+.badge-cat { background: var(--surface2); color: var(--text2); font-size: 10px; padding: 2px 8px; border-radius: 99px; font-weight: 500; }
+
+.item-price { font-size: 14px; font-weight: 600; color: var(--text); min-width: 80px; text-align: right; }
+.btn-del { background: none; border: none; cursor: pointer; color: var(--border); padding: 4px; border-radius: 6px; font-size: 18px; line-height: 1; transition: color 0.2s; }
+.btn-del:hover { color: var(--vermelho); }
+
+/* Dicas */
+.dica { font-size: 13px; color: var(--text2); padding: 8px 0; border-bottom: 0.5px solid var(--border); line-height: 1.5; display: flex; gap: 8px; }
+.dica:last-child { border-bottom: none; }
+.dica::before { content: "💡"; flex-shrink: 0; }
+
+/* Histórico */
+.hist-card { background: var(--header-bg); border-radius: 16px; padding: 1.5rem; border: 0.5px solid var(--border); }
+.hist-card h2 { font-size: 15px; font-weight: 600; color: var(--header-text); margin-bottom: 1rem; }
+.hist-empty { font-size: 13px; color: #555; text-align: center; padding: 1rem; }
+.hist-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 0.5px solid rgba(255,255,255,0.06); font-size: 13px; }
+.hist-row:last-child { border-bottom: none; }
+.hist-nome { color: rgba(255,255,255,0.75); }
+.hist-meta { color: #555; font-size: 12px; }
+.hist-preco { color: #1D9E75; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-icon">
+    <svg viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+  </div>
+  <div class="header-text">
+    <h1>Planejador de Compras</h1>
+    <p>Orçamento em tempo real · Lista priorizada · Categorias</p>
+  </div>
+  <button class="theme-btn" onclick="toggleTheme()" id="theme-btn">
+    <span id="theme-icon">🌙</span> <span id="theme-label">Modo escuro</span>
+  </button>
+</header>
+
+<div class="container">
+
+  <!-- Orçamento -->
+  <div class="card">
+    <div class="card-title">Orçamento</div>
+    <div class="budget-input-row">
+      <label>R$</label>
+      <input type="number" id="orcamento" value="1000" min="0" step="10" oninput="atualizar()" />
+    </div>
+    <div class="metrics">
+      <div class="metric"><div class="metric-label">Saldo disponível</div><div class="metric-value ok" id="saldo-val">R$ 1.000</div></div>
+      <div class="metric"><div class="metric-label">Total dos itens</div><div class="metric-value" id="total-val" style="color:var(--text)">R$ 0</div></div>
+      <div class="metric"><div class="metric-label">Já comprado</div><div class="metric-value" id="gasto-val" style="color:var(--text)">R$ 0</div></div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-label"><span>Progresso das compras</span><span id="pct-label">0%</span></div>
+      <div class="progress-bar-bg"><div class="progress-bar" id="progress-bar" style="width:0%;background:var(--verde);"></div></div>
+    </div>
+    <div class="alert warning-bg" id="alert-baixo">⚠️ Atenção: seu saldo está abaixo de 20% do orçamento!</div>
+    <div class="alert danger-bg"  id="alert-estouro">🚨 Os itens da lista ultrapassam seu orçamento!</div>
+    <div class="alert danger-bg"  id="alert-bloqueio">🔒 Item não adicionado: o preço ultrapassa o saldo disponível!</div>
+  </div>
+
+  <!-- Categorias -->
+  <div class="card">
+    <h2>Categorias</h2>
+    <div class="cat-row" id="cat-filtros"></div>
+    <div class="new-cat-row">
+      <input type="text" id="inp-cat" placeholder="Nova categoria (ex: Higiene, Eletrônicos...)" maxlength="30" />
+      <button class="btn-sm" onclick="adicionarCategoria()">+ Criar</button>
+    </div>
+  </div>
+
+  <!-- Adicionar item -->
+  <div class="card">
+    <h2>Adicionar item</h2>
+    <div class="add-fields">
+      <div class="field"><label>Nome do item</label><input type="text" id="inp-nome" placeholder="ex: Arroz, Tênis..." /></div>
+      <div class="field"><label>Preço (R$)</label><input type="number" id="inp-preco" placeholder="0,00" min="0" step="0.01" /></div>
+      <div class="field"><label>Categoria</label><select id="inp-cat-sel"></select></div>
+      <div class="field"><label>Prioridade</label><select id="inp-prioridade"><option value="essencial">Essencial</option><option value="pode-esperar">Pode esperar</option><option value="lazer">Lazer</option></select></div>
+    </div>
+    <button class="btn-add" onclick="adicionarItem()">+ Adicionar à lista</button>
+  </div>
+
+  <!-- Lista -->
+  <div class="card">
+    <div class="list-header">
+      <h2>Lista de itens</h2>
+      <button class="btn-limpar" onclick="limparLista()">Limpar lista</button>
+    </div>
+    <div id="lista-items">
+      <div class="empty-state">
+        <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/></svg>
+        <p>Nenhum item ainda.<br>Adicione acima para começar.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dicas -->
+  <div class="card">
+    <h2>Dicas de economia</h2>
+    <div id="dicas-lista"><div class="dica"><span>Adicione itens para receber dicas personalizadas.</span></div></div>
+  </div>
+
+  <!-- Histórico -->
+  <div class="hist-card">
+    <h2>🕐 Histórico de compras</h2>
+    <div id="historico-lista"><div class="hist-empty">Nenhuma compra registrada ainda.</div></div>
+  </div>
+
+</div>
+
+<script>
+let items = [];
+let historico = [];
+let categorias = ['Alimentos', 'Limpeza', 'Higiene'];
+let filtroAtivo = 'todos';
+
+function fmt(v) {
+  return 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+
+// ── Tema ──
+function toggleTheme() {
+  const html = document.documentElement;
+  const dark = html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', dark ? 'light' : 'dark');
+  document.getElementById('theme-icon').textContent  = dark ? '🌙' : '☀️';
+  document.getElementById('theme-label').textContent = dark ? 'Modo escuro' : 'Modo claro';
+}
+
+// ── Categorias ──
+function renderCatFiltros() {
+  const el = document.getElementById('cat-filtros');
+  const todos = `<div class="cat-chip all" onclick="setFiltro('todos')">Todas</div>`;
+  const chips = categorias.map(c => `
+    <div class="cat-chip ${filtroAtivo === c ? 'active' : ''}" onclick="setFiltro('${c}')">
+      ${c}
+      <span class="del-cat" onclick="event.stopPropagation(); removerCategoria('${c}')">×</span>
+    </div>`).join('');
+  el.innerHTML = todos + chips;
+
+  // Atualiza select do form
+  const sel = document.getElementById('inp-cat-sel');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">— Sem categoria —</option>' +
+    categorias.map(c => `<option value="${c}" ${c === prev ? 'selected' : ''}>${c}</option>`).join('');
+}
+
+function adicionarCategoria() {
+  const inp = document.getElementById('inp-cat');
+  const nome = inp.value.trim();
+  if (!nome || categorias.includes(nome)) { inp.focus(); return; }
+  categorias.push(nome);
+  inp.value = '';
+  renderCatFiltros();
+}
+
+function removerCategoria(nome) {
+  categorias = categorias.filter(c => c !== nome);
+  if (filtroAtivo === nome) filtroAtivo = 'todos';
+  renderCatFiltros();
+  renderLista();
+}
+
+function setFiltro(cat) {
+  filtroAtivo = cat;
+  renderCatFiltros();
+  renderLista();
+}
+
+document.getElementById('inp-cat').addEventListener('keydown', e => { if (e.key === 'Enter') adicionarCategoria(); });
+
+// ── Itens ──
+function adicionarItem() {
+  const nome = document.getElementById('inp-nome').value.trim();
+  const preco = parseFloat(document.getElementById('inp-preco').value);
+  const prioridade = document.getElementById('inp-prioridade').value;
+  const categoria = document.getElementById('inp-cat-sel').value;
+
+  if (!nome || isNaN(preco) || preco < 0) { document.getElementById('inp-nome').focus(); return; }
+
+  // Bloqueio por saldo
+  const orcamento = parseFloat(document.getElementById('orcamento').value) || 0;
+  const totalAtual = items.reduce((s, i) => s + i.preco, 0);
+  if (totalAtual + preco > orcamento) {
+    const alerta = document.getElementById('alert-bloqueio');
+    alerta.classList.add('show');
+    setTimeout(() => alerta.classList.remove('show'), 4000);
+    return;
+  }
+
+  items.push({ id: Date.now(), nome, preco, prioridade, categoria, comprado: false });
+  document.getElementById('inp-nome').value = '';
+  document.getElementById('inp-preco').value = '';
+  document.getElementById('inp-nome').focus();
+  renderLista();
+  atualizar();
+}
+
+document.getElementById('inp-preco').addEventListener('keydown', e => { if (e.key === 'Enter') adicionarItem(); });
+document.getElementById('inp-nome').addEventListener('keydown',  e => { if (e.key === 'Enter') document.getElementById('inp-preco').focus(); });
+
+function toggleItem(id) {
+  const item = items.find(i => i.id === id);
+  if (!item) return;
+  item.comprado = !item.comprado;
+  if (item.comprado) {
+    historico.unshift({ nome: item.nome, preco: item.preco, categoria: item.categoria,
+      hora: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      data: new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) });
+  } else {
+    historico = historico.filter(h => h.nome !== item.nome || h.preco !== item.preco);
+  }
+  renderLista(); renderHistorico(); atualizar();
+}
+
+function removerItem(id) { items = items.filter(i => i.id !== id); renderLista(); atualizar(); }
+function limparLista() {
+  if (items.length === 0) return;
+  if (confirm('Limpar todos os itens da lista?')) { items = []; renderLista(); atualizar(); }
+}
+
+const prioOrdem = ['essencial', 'pode-esperar', 'lazer'];
+const badgeMap  = { 'essencial': 'badge-essencial', 'pode-esperar': 'badge-pode-esperar', 'lazer': 'badge-lazer' };
+const labelMap  = { 'essencial': 'Essencial', 'pode-esperar': 'Pode esperar', 'lazer': 'Lazer' };
+
+function renderLista() {
+  const el = document.getElementById('lista-items');
+  let filtered = filtroAtivo === 'todos' ? items : items.filter(i => i.categoria === filtroAtivo);
+  if (filtered.length === 0) {
+    el.innerHTML = `<div class="empty-state">
+      <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/></svg>
+      <p>${filtroAtivo === 'todos' ? 'Nenhum item ainda.<br>Adicione acima para começar.' : `Nenhum item na categoria <strong>${filtroAtivo}</strong>.`}</p></div>`;
+    return;
+  }
+  const sorted = [...filtered].sort((a, b) => prioOrdem.indexOf(a.prioridade) - prioOrdem.indexOf(b.prioridade));
+  el.innerHTML = sorted.map(item => `
+    <div class="item-row ${item.comprado ? 'comprado' : ''}">
+      <input type="checkbox" class="item-check" ${item.comprado ? 'checked' : ''} onchange="toggleItem(${item.id})" />
+      <div class="item-info">
+        <span class="item-name">${item.nome}</span>
+        <span class="badge ${badgeMap[item.prioridade]}">${labelMap[item.prioridade]}</span>
+        ${item.categoria ? `<span class="badge-cat">${item.categoria}</span>` : ''}
+      </div>
+      <div class="item-price">${fmt(item.preco)}</div>
+      <button class="btn-del" onclick="removerItem(${item.id})">×</button>
+    </div>`).join('');
+}
+
+function renderHistorico() {
+  const el = document.getElementById('historico-lista');
+  if (historico.length === 0) { el.innerHTML = '<div class="hist-empty">Nenhuma compra registrada ainda.</div>'; return; }
+  el.innerHTML = historico.map(h => `
+    <div class="hist-row">
+      <span class="hist-nome">${h.nome}${h.categoria ? ` <span style="font-size:11px;color:#555;">[${h.categoria}]</span>` : ''}</span>
+      <span class="hist-meta">${h.data} às ${h.hora}</span>
+      <span class="hist-preco">${fmt(h.preco)}</span>
+    </div>`).join('');
+}
+
+function atualizar() {
+  const orcamento = parseFloat(document.getElementById('orcamento').value) || 0;
+  const total  = items.reduce((s, i) => s + i.preco, 0);
+  const gasto  = items.filter(i => i.comprado).reduce((s, i) => s + i.preco, 0);
+  const saldo  = orcamento - gasto;
+  const pct    = orcamento > 0 ? Math.min(100, Math.round((gasto / orcamento) * 100)) : 0;
+
+  document.getElementById('saldo-val').textContent = fmt(saldo);
+  document.getElementById('total-val').textContent = fmt(total);
+  document.getElementById('gasto-val').textContent = fmt(gasto);
+  document.getElementById('pct-label').textContent = pct + '%';
+
+  const saldoEl = document.getElementById('saldo-val');
+  saldoEl.className = 'metric-value ' + (saldo < 0 ? 'danger' : saldo < orcamento * 0.2 ? 'warning' : 'ok');
+
+  const bar = document.getElementById('progress-bar');
+  bar.style.width = pct + '%';
+  bar.style.background = pct >= 90 ? '#A32D2D' : pct >= 70 ? '#BA7517' : '#0F6E56';
+
+  document.getElementById('alert-baixo').classList.toggle('show', saldo > 0 && saldo < orcamento * 0.2);
+  document.getElementById('alert-estouro').classList.toggle('show', total > orcamento);
+
+  renderDicas(orcamento, total);
+}
+
+function renderDicas(orcamento, total) {
+  const el = document.getElementById('dicas-lista');
+  const dicas = [];
+  const essenciaisPendentes = items.filter(i => i.prioridade === 'essencial' && !i.comprado);
+  const podeEsperar = items.filter(i => i.prioridade === 'pode-esperar' && !i.comprado);
+  const lazer = items.filter(i => i.prioridade === 'lazer' && !i.comprado);
+  const gasto = items.filter(i => i.comprado).reduce((s, i) => s + i.preco, 0);
+
+  if (essenciaisPendentes.length > 0)
+    dicas.push(`Você tem <strong>${essenciaisPendentes.length} item(s) essencial(is)</strong> pendente(s). Priorize-os antes dos demais.`);
+  if (podeEsperar.length > 0 && total > orcamento * 0.85)
+    dicas.push(`Com o orçamento quase no limite, considere adiar os <strong>${podeEsperar.length} item(s)</strong> marcados como "pode esperar".`);
+  if (lazer.length > 0 && total > orcamento)
+    dicas.push(`Os itens de <strong>lazer</strong> podem ser cortados para equilibrar o orçamento.`);
+  if (total <= orcamento && items.length >= 3)
+    dicas.push(`Ótimo planejamento! Todos os itens cabem dentro do orçamento.`);
+  if (gasto > 0)
+    dicas.push(`Você já gastou <strong>${fmt(gasto)}</strong> de <strong>${fmt(orcamento)}</strong> disponíveis.`);
+
+  const catCount = {};
+  items.forEach(i => { if (i.categoria) catCount[i.categoria] = (catCount[i.categoria] || 0) + 1; });
+  const maisCat = Object.entries(catCount).sort((a,b) => b[1]-a[1])[0];
+  if (maisCat) dicas.push(`A categoria com mais itens é <strong>${maisCat[0]}</strong> (${maisCat[1]} item${maisCat[1]>1?'s':''}).`);
+
+  if (dicas.length === 0) dicas.push('Adicione mais itens para receber dicas personalizadas.');
+  el.innerHTML = dicas.map(d => `<div class="dica"><span>${d}</span></div>`).join('');
+}
+
+// Init
+renderCatFiltros();
+</script>
+</body>
+</html>
